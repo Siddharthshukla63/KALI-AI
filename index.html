@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K.A.L.I — root access</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --g:#00ff41;            /* phosphor green */
+    --g-dim:#0d5223;
+    --g-glow:rgba(0,255,65,.5);
+    --g-soft:rgba(0,255,65,.08);
+    --amber:#ffb000;
+    --red:#ff073a;
+    --bg:#020703;
+    --panel:rgba(3,15,6,.82);
+    --line:#0c3318;
+    --text:#9dffb8;
+    --text-dim:#3f8a58;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:'Share Tech Mono',monospace;overflow:hidden;
+  }
+  /* matrix rain behind everything */
+  #rain{position:fixed;inset:0;z-index:0;opacity:.16}
+  /* CRT overlay */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:60;
+    background:repeating-linear-gradient(0deg,rgba(0,255,65,.025) 0 1px,transparent 1px 3px);
+  }
+  body::after{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:59;
+    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.8) 100%);
+    animation:crt 8s infinite;
+  }
+  @keyframes crt{0%,100%{opacity:1}50%{opacity:.96}}
+
+  /* ================= BOOT ================= */
+  #boot{
+    position:fixed;inset:0;background:#010401;z-index:100;padding:5vh 6vw;
+    font-size:14px;line-height:1.7;color:var(--g);overflow:hidden;
+    transition:opacity .7s ease;
+  }
+  #boot.done{opacity:0;pointer-events:none}
+  #bootlog span.ok{color:var(--g)}
+  #bootlog span.warn{color:var(--amber)}
+  #bootlog span.fail{color:var(--red)}
+  #bootlog .dim{color:var(--text-dim)}
+  #bigname{
+    font-family:'VT323',monospace;font-size:clamp(40px,9vw,110px);letter-spacing:.28em;
+    color:var(--g);text-shadow:0 0 20px var(--g-glow),0 0 70px var(--g-glow);
+    margin:24px 0 8px;display:none;
+  }
+  .cursor::after{content:"█";animation:blink .8s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* ================= GLITCH ================= */
+  .glitch{position:relative;display:inline-block}
+  .glitch::before,.glitch::after{
+    content:attr(data-t);position:absolute;left:0;top:0;width:100%;overflow:hidden;
+    clip-path:inset(0 0 0 0);opacity:.85;
+  }
+  .glitch::before{color:var(--red);transform:translate(-2px,-1px);animation:gl1 2.4s infinite steps(2)}
+  .glitch::after{color:#00c8ff;transform:translate(2px,1px);animation:gl2 3.1s infinite steps(2)}
+  @keyframes gl1{
+    0%,88%,100%{clip-path:inset(0 0 100% 0)}
+    89%{clip-path:inset(10% 0 60% 0)}91%{clip-path:inset(70% 0 5% 0)}
+    93%{clip-path:inset(40% 0 40% 0)}95%{clip-path:inset(0 0 100% 0)}
+  }
+  @keyframes gl2{
+    0%,90%,100%{clip-path:inset(0 0 100% 0)}
+    91%{clip-path:inset(60% 0 10% 0)}93%{clip-path:inset(5% 0 80% 0)}
+    95%{clip-path:inset(30% 0 50% 0)}97%{clip-path:inset(0 0 100% 0)}
+  }
+
+  /* ================= LAYOUT ================= */
+  #app{position:relative;z-index:2;display:grid;height:100vh;gap:9px;padding:9px;
+    grid-template-columns:250px 1fr 330px;
+    grid-template-rows:50px 1fr 26px;
+    grid-template-areas:"head head head" "left center right" "tick tick tick";
+  }
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:4px;
+    position:relative;overflow:hidden;backdrop-filter:blur(2px);
+  }
+  .panel::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      linear-gradient(var(--g) 0 0) top left/16px 1px,
+      linear-gradient(var(--g) 0 0) top left/1px 16px,
+      linear-gradient(var(--g) 0 0) bottom right/16px 1px,
+      linear-gradient(var(--g) 0 0) bottom right/1px 16px;
+    background-repeat:no-repeat;opacity:.5;
+  }
+  .ptitle{
+    font-size:10px;letter-spacing:.28em;color:var(--g);
+    padding:8px 12px;border-bottom:1px solid var(--line);
+    text-shadow:0 0 8px var(--g-glow);display:flex;justify-content:space-between;align-items:center;
+  }
+  .ptitle .st{color:var(--text-dim);letter-spacing:.1em}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--g);box-shadow:0 0 8px var(--g-glow);animation:pulse 1.5s infinite}
+  @keyframes pulse{50%{opacity:.2}}
+
+  /* ================= HEADER ================= */
+  #head{grid-area:head;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+  #head .name{
+    font-family:'VT323',monospace;font-size:30px;letter-spacing:.4em;color:var(--g);
+    text-shadow:0 0 16px var(--g-glow),0 0 46px var(--g-glow);
+  }
+  #head .sub{font-size:10px;color:var(--text-dim);letter-spacing:.18em;margin-left:14px}
+  #clockbox{text-align:right;font-size:11px;line-height:1.5;color:var(--text-dim)}
+  #clockbox .t{color:var(--g);font-size:15px;text-shadow:0 0 8px var(--g-glow)}
+
+  /* ================= LEFT ================= */
+  #left{grid-area:left;display:flex;flex-direction:column;gap:9px;min-height:0}
+  .stat{padding:7px 12px}
+  .lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);letter-spacing:.12em;margin-bottom:4px}
+  .lbl b{color:var(--g);font-weight:400}
+  .bar{height:4px;background:#04180a;border-radius:2px;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--g-dim),var(--g));box-shadow:0 0 8px var(--g-glow);transition:width 1s}
+  .bar i.hot{background:linear-gradient(90deg,#6e2a00,var(--amber))}
+  #radarbox{flex:0 0 auto}
+  #radar{width:100%;display:block}
+  #sniffer{flex:1;min-height:0;display:flex;flex-direction:column}
+  #packets{flex:1;overflow:hidden;padding:6px 10px;font-size:9.5px;line-height:1.55;color:var(--text-dim)}
+  #packets .p-tcp{color:var(--text-dim)}
+  #packets .p-udp{color:#2f7a9e}
+  #packets .p-alert{color:var(--red)}
+  #packets .p-enc{color:var(--amber)}
+
+  /* ================= CENTER ================= */
+  #center{grid-area:center;display:flex;flex-direction:column;min-height:0}
+  #corewrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+  #core{width:min(58vh,86%);max-width:500px;aspect-ratio:1;position:relative}
+  #core svg{width:100%;height:100%;display:block;filter:drop-shadow(0 0 16px var(--g-glow))}
+  .ringA{animation:spin 12s linear infinite;transform-origin:center}
+  .ringB{animation:spinR 20s linear infinite;transform-origin:center}
+  .ringC{animation:spin 34s linear infinite;transform-origin:center}
+  .hexr{animation:spinR 46s linear infinite;transform-origin:center}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes spinR{to{transform:rotate(-360deg)}}
+  #core.speaking svg{animation:glowPulse .45s ease-in-out infinite alternate}
+  #core.listening .ringA{animation-duration:3s}
+  #core.glitching svg{animation:coreGlitch .25s steps(2) 3}
+  @keyframes glowPulse{from{filter:drop-shadow(0 0 12px var(--g-glow))}to{filter:drop-shadow(0 0 38px var(--g-glow))}}
+  @keyframes coreGlitch{0%{transform:translate(0)}25%{transform:translate(-4px,2px) skewX(2deg)}50%{transform:translate(3px,-2px)}75%{transform:translate(-2px,1px) skewX(-2deg)}100%{transform:translate(0)}}
+  #corestate{
+    position:absolute;bottom:5%;left:50%;transform:translateX(-50%);
+    font-size:11px;letter-spacing:.45em;color:var(--g);text-shadow:0 0 10px var(--g-glow);white-space:nowrap;
+  }
+  #ctrls{display:flex;gap:16px;justify-content:center;padding:12px 0 16px}
+  .cbtn{
+    width:50px;height:50px;border-radius:4px;border:1px solid var(--g-dim);cursor:pointer;
+    background:linear-gradient(180deg,#04180a,#020a04);color:var(--g);
+    display:flex;align-items:center;justify-content:center;transition:.2s;
+  }
+  .cbtn:hover{box-shadow:0 0 16px var(--g-glow);border-color:var(--g)}
+  .cbtn.active{background:var(--g);color:#000;box-shadow:0 0 24px var(--g-glow);animation:pulse 1s infinite}
+  .cbtn svg{width:20px;height:20px;fill:currentColor}
+  #voicebar{display:flex;gap:10px;align-items:center;justify-content:center;padding:0 14px 14px;font-size:10px;flex-wrap:wrap}
+  .vlbl{color:var(--text-dim);letter-spacing:.2em}
+  #voiceSel{background:#04180a;border:1px solid var(--line);color:var(--text);font-family:inherit;font-size:10px;padding:4px 6px;border-radius:2px;max-width:230px;outline:none;cursor:pointer}
+  #voiceSel:focus{border-color:var(--g)}
+  #rateSel{width:90px;accent-color:var(--g)}
+  #testv{background:transparent;border:1px solid var(--g-dim);color:var(--g);font-family:inherit;font-size:9px;letter-spacing:.15em;padding:4px 10px;border-radius:2px;cursor:pointer;transition:.2s}
+  #testv:hover{box-shadow:0 0 10px var(--g-glow);border-color:var(--g)}
+
+  /* ================= RIGHT: TERMINAL ================= */
+  #right{grid-area:right;display:flex;flex-direction:column;min-height:0}
+  #log{flex:1;overflow-y:auto;padding:10px 12px;font-size:12px;line-height:1.55;min-height:0}
+  #log::-webkit-scrollbar{width:4px}
+  #log::-webkit-scrollbar-thumb{background:var(--g-dim)}
+  .msg{margin-bottom:11px;animation:fadeIn .25s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1}}
+  .prompt{color:var(--text-dim);font-size:10.5px;margin-bottom:2px}
+  .prompt .u{color:var(--g)}
+  .prompt .h{color:#2f9e6e}
+  .msg .body{white-space:pre-wrap;word-wrap:break-word;color:var(--text)}
+  .msg.user .body{color:#d8ffe4}
+  .msg.ai .body{color:var(--g);text-shadow:0 0 4px rgba(0,255,65,.25)}
+  .msg.sys .body{color:var(--amber);font-size:11px}
+  .msg.err .body{color:var(--red)}
+  .typing::after{content:"█";animation:blink .7s steps(1) infinite;color:var(--g)}
+  #quick{display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 8px}
+  .chip{
+    font-size:9px;letter-spacing:.08em;color:var(--text-dim);border:1px solid var(--line);
+    padding:4px 8px;border-radius:2px;cursor:pointer;background:transparent;font-family:inherit;transition:.2s;
+  }
+  .chip:hover{color:var(--g);border-color:var(--g-dim);text-shadow:0 0 6px var(--g-glow)}
+  #cmdrow{border-top:1px solid var(--line);padding:9px 10px;display:flex;gap:0;align-items:center;background:rgba(0,20,8,.5)}
+  #cmdrow .ps1{color:var(--g);font-size:12px;margin-right:8px;white-space:nowrap;text-shadow:0 0 6px var(--g-glow)}
+  #cmd{
+    flex:1;background:transparent;border:none;outline:none;
+    color:#d8ffe4;font-family:inherit;font-size:13px;caret-color:var(--g);
+  }
+  #cmd::placeholder{color:#1d5a33}
+
+  /* ================= TICKER ================= */
+  #tick{grid-area:tick;overflow:hidden;display:flex;align-items:center;font-size:10px;color:var(--text-dim)}
+  #tickin{white-space:nowrap;animation:scroll 40s linear infinite;padding-left:100%}
+  @keyframes scroll{to{transform:translateX(-100%)}}
+  #tickin b{color:var(--g);font-weight:400}
+  #tickin .a{color:var(--amber)}
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width:900px){
+    #app{grid-template-columns:1fr;grid-template-rows:48px auto 1fr 24px;
+      grid-template-areas:"head" "center" "right" "tick";overflow-y:auto}
+    #left{display:none}
+    #core{width:min(38vh,78%)}
+    body{overflow:auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .ringA,.ringB,.ringC,.hexr,#core.speaking svg,.glitch::before,.glitch::after,#tickin{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="rain"></canvas>
+
+<!-- ================= BOOT ================= -->
+<div id="boot">
+  <div id="bootlog"></div>
+  <div id="bigname" class="glitch" data-t="K.A.L.I">K.A.L.I</div>
+  <div id="bootsub" style="display:none;color:var(--text-dim);letter-spacing:.2em;font-size:12px">KERNEL-LEVEL AUTONOMOUS LOGIC INTERFACE — v4.2.0-rootkit</div>
+</div>
+
+<div id="app">
+  <!-- HEADER -->
+  <div id="head" class="panel">
+    <div style="display:flex;align-items:baseline">
+      <div class="name glitch" data-t="K.A.L.I">K.A.L.I</div>
+      <div class="sub">// ROOT ACCESS GRANTED</div>
+    </div>
+    <div id="clockbox"><div class="t" id="clk">--:--:--</div><div id="dt">----</div></div>
+  </div>
+
+  <!-- LEFT -->
+  <div id="left">
+    <div class="panel">
+      <div class="ptitle">SYS MONITOR <span class="dot"></span></div>
+      <div class="stat"><div class="lbl"><span>CPU // NEURAL</span><b id="v1">0%</b></div><div class="bar"><i id="b1"></i></div></div>
+      <div class="stat"><div class="lbl"><span>MEM // 16384MB</span><b id="v2">0%</b></div><div class="bar"><i id="b2"></i></div></div>
+      <div class="stat"><div class="lbl"><span>NET // eth0</span><b id="v3">0%</b></div><div class="bar"><i id="b3"></i></div></div>
+      <div class="stat" style="padding-bottom:11px"><div class="lbl"><span>GPU // CUDA</span><b id="v4">0%</b></div><div class="bar"><i id="b4" class="hot"></i></div></div>
+    </div>
+    <div class="panel" id="radarbox">
+      <div class="ptitle">PROXIMITY SCAN <span class="st" id="radarct">0 NODES</span></div>
+      <svg id="radar" viewBox="0 0 200 130"></svg>
+    </div>
+    <div class="panel" id="sniffer">
+      <div class="ptitle">PACKET INTERCEPT <span class="dot"></span></div>
+      <div id="packets"></div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div id="center" class="panel">
+    <div class="ptitle">A.I. CORE — COGNITION ENGINE <span class="st">CLAUDE RELAY ● LIVE</span></div>
+    <div id="corewrap">
+      <div id="core">
+        <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="gl" cx="50%" cy="50%">
+              <stop offset="0%" stop-color="#4dff85" stop-opacity=".8"/>
+              <stop offset="45%" stop-color="#00ff41" stop-opacity=".28"/>
+              <stop offset="100%" stop-color="#00ff41" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <!-- hex ring -->
+          <g class="hexr" stroke="#0d5223" fill="none" stroke-width="1">
+            <polygon points="200,14 361,107 361,293 200,386 39,293 39,107"/>
+            <polygon points="200,26 350,113 350,287 200,374 50,287 50,113" stroke-dasharray="6 14"/>
+          </g>
+          <!-- rings -->
+          <g class="ringC" stroke="#0d5223" fill="none">
+            <circle cx="200" cy="200" r="172" stroke-width="1" stroke-dasharray="3 9"/>
+            <circle cx="200" cy="200" r="163" stroke-width="2" stroke-dasharray="50 260"/>
+          </g>
+          <g class="ringB" stroke="#00ff41" fill="none" opacity=".8">
+            <circle cx="200" cy="200" r="148" stroke-width="1.5" stroke-dasharray="90 110 18 70"/>
+            <circle cx="200" cy="200" r="139" stroke-width="1" stroke-dasharray="2 7"/>
+          </g>
+          <g class="ringA" stroke="#4dff85" fill="none">
+            <circle cx="200" cy="200" r="124" stroke-width="2" stroke-dasharray="34 26 84 52"/>
+            <path d="M 200 68 L 208 86 L 192 86 Z" fill="#00ff41"/>
+          </g>
+          <circle cx="200" cy="200" r="112" fill="url(#gl)"/>
+          <!-- wireframe face -->
+          <g stroke="#00ff41" stroke-width="2" fill="none" stroke-linecap="round">
+            <path d="M 148 152 Q 148 106 200 101 Q 252 106 252 152 L 249 210 Q 242 262 200 275 Q 158 262 151 210 Z" opacity=".9"/>
+            <!-- mesh lines -->
+            <path d="M 148 152 L 252 152 M 151 210 L 249 210 M 200 101 L 200 275" opacity=".22" stroke-width="1"/>
+            <path d="M 165 120 L 235 244 M 235 120 L 165 244" opacity=".14" stroke-width="1"/>
+            <!-- circuit crown -->
+            <path d="M 173 122 h 16 v 9 h 12 v -9 h 16" opacity=".55" stroke-width="1.5"/>
+            <path d="M 200 106 v 11" opacity=".55" stroke-width="1.5"/>
+            <!-- eyes: visor style -->
+            <path d="M 158 176 h 34 l 4 8 h -34 z" fill="rgba(0,255,65,.18)"/>
+            <path d="M 208 176 h 34 l -4 8 h -34 z" fill="rgba(0,255,65,.18)"/>
+            <circle cx="176" cy="180" r="3" fill="#4dff85" stroke="none"/>
+            <circle cx="224" cy="180" r="3" fill="#4dff85" stroke="none"/>
+            <!-- nose -->
+            <path d="M 200 192 l -4 24 h 8" opacity=".6"/>
+            <!-- mouth: waveform bars -->
+            <g id="mouth" stroke-width="2.5">
+              <line x1="176" y1="238" x2="176" y2="242"/>
+              <line x1="186" y1="237" x2="186" y2="243"/>
+              <line x1="196" y1="238" x2="196" y2="242"/>
+              <line x1="206" y1="237" x2="206" y2="243"/>
+              <line x1="216" y1="238" x2="216" y2="242"/>
+              <line x1="226" y1="238" x2="226" y2="242"/>
+            </g>
+            <!-- jaw circuits -->
+            <path d="M 154 202 h -12 v 18 M 246 202 h 12 v 18" opacity=".35" stroke-width="1.5"/>
+          </g>
+        </svg>
+      </div>
+      <div id="corestate">STANDBY</div>
+    </div>
+    <div id="ctrls">
+      <button class="cbtn" id="micbtn" title="Voice command">
+        <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      </button>
+      <button class="cbtn" id="stopbtn" title="Kill audio">
+        <svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></svg>
+      </button>
+    </div>
+    <div id="voicebar">
+      <span class="vlbl">VOICE</span>
+      <select id="voiceSel"><option>loading voices…</option></select>
+      <span class="vlbl">SPEED</span>
+      <input type="range" id="rateSel" min="0.7" max="1.4" step="0.05" value="1">
+      <button id="testv">TEST</button>
+    </div>
+  </div>
+
+  <!-- RIGHT: TERMINAL -->
+  <div id="right" class="panel">
+    <div class="ptitle">TERMINAL — /dev/kali <span class="dot"></span></div>
+    <div id="log"></div>
+    <div id="quick">
+      <button class="chip" data-q="Aaj ki top cybersecurity news batao">SEC NEWS</button>
+      <button class="chip" data-q="Ek Linux command ka pro tip do jo mujhe shayad nahi pata">LINUX TIP</button>
+      <button class="chip" data-q="Ek medium level DSA problem do aur hint bhi">DSA</button>
+      <button class="chip" data-q="Mere startup BoloKhata ke liye aaj ka ek actionable task suggest karo">STARTUP</button>
+    </div>
+    <div id="cmdrow">
+      <span class="ps1">┌─[shivam@kali]─# </span>
+      <input id="cmd" placeholder="type command… (help likho commands ke liye)" autocomplete="off">
+    </div>
+  </div>
+
+  <!-- TICKER -->
+  <div id="tick" class="panel"><div id="tickin"></div></div>
+</div>
+
+<script>
+/* ================= CONFIG ================= */
+const AI_NAME = "KALI";
+const USER_NAME = "Shivam";
+const SYSTEM_PROMPT = `You are ${AI_NAME} (K.A.L.I — Kernel-level Autonomous Logic Interface), the personal AI system of ${USER_NAME}, a B.Tech CSE student, Kali Linux power user, and startup founder from Lucknow, India.
+
+Personality: sharp, confident, hacker-movie AI vibes — cool and precise, loyal to the user. Occasionally call the user "Boss" or "Operator" (not every line). You are genuinely helpful and technically accurate — the hacker aesthetic is style, not substance. You never help with anything illegal or harmful; for security topics you keep it educational and defensive (the user is a legitimate CS student).
+
+Language: reply in Hinglish (Hindi-English mix, Roman script) by default, matching the user's language. Pure English only if the user writes pure English.
+
+Style: responses are spoken aloud via text-to-speech AND printed in a terminal, so keep them conversational and reasonably concise (2-6 sentences for normal queries). NO markdown formatting, no asterisks, no bullet symbols — plain text only. Code answers: plain code, clean.
+
+You can search the web for current events, news, prices, weather, CVEs, or anything recent. Use it when needed.`;
+
+/* ================= MATRIX RAIN ================= */
+(function(){
+  const c = document.getElementById('rain'), x = c.getContext('2d');
+  const chars = "アイウエオカキクケコサシスセソ0123456789ABCDEF$#@%&";
+  let cols, drops, fs = 14;
+  function size(){ c.width = innerWidth; c.height = innerHeight; cols = Math.floor(c.width/fs); drops = Array(cols).fill(1).map(()=>Math.random()*-60|0); }
+  size(); addEventListener('resize', size);
+  setInterval(()=>{
+    x.fillStyle = "rgba(2,7,3,.09)"; x.fillRect(0,0,c.width,c.height);
+    x.font = fs+"px monospace";
+    for(let i=0;i<cols;i++){
+      const ch = chars[Math.random()*chars.length|0];
+      x.fillStyle = Math.random()<.04 ? "#9dffb8" : "#00ff41";
+      x.fillText(ch, i*fs, drops[i]*fs);
+      if(drops[i]*fs > c.height && Math.random() > .975) drops[i] = 0;
+      drops[i]++;
+    }
+  }, 55);
+})();
+
+/* ================= BOOT SEQUENCE ================= */
+const bootLines = [
+  ["dim","K.A.L.I bootloader v4.2.0 — kernel 6.9-amd64"],
+  ["ok","[  OK  ] mounting /dev/neural0 ............... done"],
+  ["ok","[  OK  ] loading cognition modules ........... 147/147"],
+  ["ok","[  OK  ] injecting memory grid ............... 16384 MB"],
+  ["warn","[ WARN ] firewall: 3 intrusion attempts logged — blocked"],
+  ["ok","[  OK  ] claude neural relay ................. handshake ✓"],
+  ["ok","[  OK  ] voice matrix (hi-IN/en-IN) .......... calibrated"],
+  ["ok","[  OK  ] packet intercept on eth0 ............ promiscuous"],
+  ["dim","authenticating operator: " + "Shivam".toLowerCase() + "@kali"],
+  ["ok","[  OK  ] biometric bypass .................... ROOT ACCESS GRANTED"],
+];
+const bootlog = document.getElementById('bootlog');
+let bi = 0;
+const bootTimer = setInterval(()=>{
+  if(bi < bootLines.length){
+    const [cls, txt] = bootLines[bi];
+    bootlog.innerHTML += `<span class="${cls}">${txt}</span><br>`;
+    bi++;
+  } else {
+    clearInterval(bootTimer);
+    document.getElementById('bigname').style.display = 'block';
+    document.getElementById('bootsub').style.display = 'block';
+    setTimeout(()=>{
+      document.getElementById('boot').classList.add('done');
+      greet();
+    }, 1400);
+  }
+}, 320);
+
+/* ================= CLOCK ================= */
+function tick(){
+  const n = new Date();
+  document.getElementById('clk').textContent = n.toLocaleTimeString('en-IN',{hour12:false});
+  document.getElementById('dt').textContent = n.toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'}).toUpperCase();
+}
+setInterval(tick,1000); tick();
+
+/* ================= VITALS ================= */
+const vit=[38,57,29,71];
+function vitals(){
+  vit.forEach((v,i)=>{
+    vit[i]=Math.max(12,Math.min(97,v+(Math.random()*16-8)));
+    document.getElementById('v'+(i+1)).textContent=Math.round(vit[i])+"%";
+    document.getElementById('b'+(i+1)).style.width=vit[i]+"%";
+  });
+}
+setInterval(vitals,1700); vitals();
+
+/* ================= RADAR ================= */
+(function(){
+  const svg = document.getElementById('radar');
+  let blips = "";
+  const pts = [];
+  for(let i=0;i<7;i++){
+    const a = Math.random()*Math.PI*2, r = 15+Math.random()*40;
+    pts.push([100+Math.cos(a)*r, 68+Math.sin(a)*r*0.75]);
+  }
+  document.getElementById('radarct').textContent = pts.length + " NODES";
+  pts.forEach(([px,py],i)=>{
+    blips += `<circle cx="${px}" cy="${py}" r="1.8" fill="#00ff41"><animate attributeName="opacity" values="1;.15;1" dur="${1.2+Math.random()*1.8}s" repeatCount="indefinite"/></circle>`;
+  });
+  svg.innerHTML = `
+    <circle cx="100" cy="68" r="55" fill="none" stroke="#0c3318" stroke-width="1"/>
+    <circle cx="100" cy="68" r="38" fill="none" stroke="#0c3318" stroke-width="1"/>
+    <circle cx="100" cy="68" r="20" fill="none" stroke="#0c3318" stroke-width="1"/>
+    <line x1="45" y1="68" x2="155" y2="68" stroke="#0c3318" stroke-width="1"/>
+    <line x1="100" y1="13" x2="100" y2="123" stroke="#0c3318" stroke-width="1"/>
+    ${blips}
+    <g style="transform-origin:100px 68px;animation:spin 3.4s linear infinite">
+      <path d="M 100 68 L 100 13 A 55 55 0 0 1 128 18 Z" fill="rgba(0,255,65,.18)"/>
+      <line x1="100" y1="68" x2="100" y2="13" stroke="#00ff41" stroke-width="1.5"/>
+    </g>`;
+})();
+
+/* ================= PACKET SNIFFER ================= */
+(function(){
+  const el = document.getElementById('packets');
+  const protos = [["TCP","p-tcp"],["TCP","p-tcp"],["UDP","p-udp"],["TLS","p-enc"],["TCP","p-tcp"]];
+  const flags = ["[ACK]","[SYN]","[PSH,ACK]","[FIN]","[SYN,ACK]"];
+  function ip(){ return (Math.random()<.5?"192.168.1.":"10.0.0.")+(Math.random()*254+1|0); }
+  function line(){
+    const t = new Date().toLocaleTimeString('en-IN',{hour12:false});
+    if(Math.random()<.05){
+      return `<div class="p-alert">[${t}] !! IDS ALERT: port scan detected from ${ip()} — dropped</div>`;
+    }
+    const [p,cls] = protos[Math.random()*protos.length|0];
+    return `<div class="${cls}">[${t}] ${p} ${ip()}:${Math.random()*60000+1024|0} → ${ip()}:${[443,80,22,53,8080][Math.random()*5|0]} len=${Math.random()*1400+60|0} ${flags[Math.random()*flags.length|0]}</div>`;
+  }
+  setInterval(()=>{
+    el.innerHTML += line();
+    while(el.children.length > 14) el.removeChild(el.firstChild);
+  }, 650);
+})();
+
+/* ================= TICKER ================= */
+document.getElementById('tickin').innerHTML =
+  `<b>K.A.L.I v4.2.0</b> // operator: shivam@kali // uplink: <b>CLAUDE NEURAL RELAY</b> encrypted AES-256 // node: <b>LUCKNOW 26.84°N 80.94°E</b> // <span class="a">firewall active — 0 breaches</span> // memory grid stable // voice matrix hi-IN calibrated // type <b>help</b> for commands // stay curious, stay ethical // `.repeat(2);
+
+/* ================= UI HELPERS ================= */
+const log = document.getElementById('log');
+const coreEl = document.getElementById('core');
+const stateEl = document.getElementById('corestate');
+
+function setState(s){
+  stateEl.textContent = s;
+  coreEl.classList.toggle('listening', s==='LISTENING');
+  coreEl.classList.toggle('speaking', s==='SPEAKING'||s==='PROCESSING');
+}
+function glitchCore(){
+  coreEl.classList.remove('glitching'); void coreEl.offsetWidth;
+  coreEl.classList.add('glitching');
+}
+function addMsg(kind, text){
+  const d = document.createElement('div');
+  d.className = 'msg ' + kind;
+  let prompt = '';
+  if(kind==='user') prompt = `<div class="prompt">┌─[<span class="u">shivam</span>@<span class="h">kali</span>]─[~]<br>└──╼ $</div>`;
+  else if(kind==='ai') prompt = `<div class="prompt">[<span class="u">K.A.L.I</span>] ></div>`;
+  else prompt = `<div class="prompt">[sys]</div>`;
+  d.innerHTML = prompt + `<div class="body"></div>`;
+  d.querySelector('.body').textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+  return d.querySelector('.body');
+}
+/* terminal typewriter */
+function typeInto(el, text, done){
+  el.classList.add('typing');
+  let i = 0;
+  const t = setInterval(()=>{
+    i += 2 + (Math.random()*3|0);
+    el.textContent = text.slice(0, i);
+    log.scrollTop = log.scrollHeight;
+    if(i >= text.length){
+      clearInterval(t);
+      el.textContent = text;
+      el.classList.remove('typing');
+      if(done) done();
+    }
+  }, 12);
+}
+
+/* ================= TTS v2 — improved voice engine ================= */
+let voices = [], chosenVoice = null, userRate = 1;
+
+/* best voices upar: Google Hindi > en-IN > Microsoft neural > baaki */
+function rankVoice(v){
+  let s = 0;
+  if(v.lang === 'hi-IN' || v.lang === 'hi_IN') s += 100;
+  if(/hindi|हिन्दी/i.test(v.name)) s += 60;
+  if(v.lang === 'en-IN' || v.lang === 'en_IN') s += 70;
+  if(/google/i.test(v.name)) s += 25;
+  if(/natural|neural|online/i.test(v.name)) s += 20;
+  if(v.lang.startsWith('en')) s += 5;
+  return s;
+}
+function loadVoices(){
+  const all = speechSynthesis.getVoices();
+  if(!all.length) return;
+  voices = [...all].sort((a,b)=>rankVoice(b)-rankVoice(a));
+  const sel = document.getElementById('voiceSel');
+  const prev = chosenVoice ? chosenVoice.name : null;
+  sel.innerHTML = voices.map((v,i)=>`<option value="${i}">${v.name} — ${v.lang}</option>`).join('');
+  const keep = prev ? voices.findIndex(v=>v.name===prev) : -1;
+  const idx = keep >= 0 ? keep : 0;
+  chosenVoice = voices[idx];
+  sel.value = idx;
+}
+if('speechSynthesis' in window){
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+  setTimeout(loadVoices, 500);   // kuch browsers voices late load karte hain
+  setTimeout(loadVoices, 2000);
+}
+document.getElementById('voiceSel').onchange = e => { chosenVoice = voices[+e.target.value]; };
+document.getElementById('rateSel').oninput = e => { userRate = +e.target.value; };
+document.getElementById('testv').onclick = () => speak('Voice check, Operator. K.A.L.I ki awaaz ab bilkul clear hai. Sab systems green.');
+
+let mouthTimer = null;
+function mouthAnim(on){
+  const lines = document.querySelectorAll('#mouth line');
+  clearInterval(mouthTimer);
+  if(on){
+    mouthTimer = setInterval(()=>{
+      lines.forEach(l=>{
+        const h = 2 + Math.random()*9;
+        l.setAttribute('y1', 240-h); l.setAttribute('y2', 240+h);
+      });
+    }, 90);
+  } else {
+    lines.forEach(l=>{ l.setAttribute('y1',238); l.setAttribute('y2',242); });
+  }
+}
+
+/* Chrome lambi speech ~15 sec pe kaat deta hai — fix: sentence chunks me todo
+   aur queue karke ek-ek karke bolo, sath me resume() keepalive */
+let ttsQueue = [], keepAlive = null;
+function splitChunks(text){
+  const parts = text.match(/[^.!?।\n]+[.!?।]*/g) || [text];
+  const chunks = []; let cur = '';
+  for(const p of parts){
+    if((cur + p).length > 170){ if(cur.trim()) chunks.push(cur.trim()); cur = p; }
+    else cur += p;
+  }
+  if(cur.trim()) chunks.push(cur.trim());
+  return chunks;
+}
+function speakNext(){
+  if(!ttsQueue.length){
+    clearInterval(keepAlive);
+    setState('ONLINE'); mouthAnim(false);
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(ttsQueue.shift());
+  if(chosenVoice){ u.voice = chosenVoice; u.lang = chosenVoice.lang; }
+  u.rate = userRate; u.pitch = 0.85; u.volume = 1;
+  u.onend = speakNext;
+  u.onerror = speakNext;
+  speechSynthesis.speak(u);
+}
+function speak(text){
+  if(!('speechSynthesis' in window)) return;
+  stopSpeak();
+  const clean = text
+    .replace(/[*_#`>|~]/g,'')
+    .replace(/https?:\/\/\S+/g,'link')
+    .replace(/\s+/g,' ').trim();
+  if(!clean) return;
+  ttsQueue = splitChunks(clean);
+  setState('SPEAKING'); mouthAnim(true);
+  clearInterval(keepAlive);
+  keepAlive = setInterval(()=>{ if(speechSynthesis.speaking) speechSynthesis.resume(); }, 5000);
+  speakNext();
+}
+function stopSpeak(){
+  ttsQueue = [];
+  clearInterval(keepAlive);
+  speechSynthesis.cancel();
+  mouthAnim(false);
+}
+document.getElementById('stopbtn').onclick = ()=>{ stopSpeak(); setState('ONLINE'); };
+
+/* ================= MIC ================= */
+const micbtn = document.getElementById('micbtn');
+let recognizing = false, rec = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if(SR){
+  rec = new SR();
+  rec.lang = 'hi-IN'; rec.interimResults = false; rec.maxAlternatives = 1;
+  rec.onstart = ()=>{ recognizing = true; micbtn.classList.add('active'); setState('LISTENING'); };
+  rec.onend = ()=>{ recognizing = false; micbtn.classList.remove('active'); if(stateEl.textContent==='LISTENING') setState('ONLINE'); };
+  rec.onerror = (e)=>{
+    recognizing = false; micbtn.classList.remove('active'); setState('ONLINE');
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      addMsg('sys','mic access blocked hai is environment mein — file download karke Chrome mein kholo, ya type karo.');
+    }
+  };
+  rec.onresult = (e)=>{ sendCmd(e.results[0][0].transcript); };
+}
+micbtn.onclick = ()=>{
+  if(!rec){ addMsg('sys','voice recognition is browser mein nahi hai — Chrome use karo, ya type karo.'); return; }
+  if(recognizing){ rec.stop(); return; }
+  stopSpeak();
+  try{ rec.start(); }catch(err){}
+};
+
+/* ================= LOCAL COMMANDS ================= */
+function localCmd(text){
+  const t = text.trim().toLowerCase();
+  if(t === 'clear'){ log.innerHTML = ''; return true; }
+  if(t === 'help'){
+    addMsg('sys', 'commands:\n  help    — ye list\n  clear   — terminal saaf\n  status  — system report\n  whoami  — operator info\nbaaki kuch bhi type/bolo — K.A.L.I (Claude brain) jawab dega. web search bhi kar leta hai.');
+    return true;
+  }
+  if(t === 'status'){
+    addMsg('sys', `K.A.L.I v4.2.0 — ONLINE\nneural: ${Math.round(vit[0])}%  mem: ${Math.round(vit[1])}%  net: ${Math.round(vit[2])}%  gpu: ${Math.round(vit[3])}%\nuplink: CLAUDE RELAY ✓   voice: ${SR?'✓':'✗'}   tts: ${'speechSynthesis' in window?'✓':'✗'}\nfirewall: active — 0 breaches`);
+    return true;
+  }
+  if(t === 'whoami'){
+    addMsg('sys', 'operator: shivam@kali — B.Tech CSE // founder // root privileges: GRANTED');
+    return true;
+  }
+  return false;
+}
+
+/* ================= CLAUDE BRAIN ================= */
+const history = [];
+let busy = false;
+
+async function askClaude(userText){
+  history.push({role:'user', content:userText});
+  const res = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      model:'claude-sonnet-4-6',
+      max_tokens:1000,
+      system:SYSTEM_PROMPT,
+      messages:history,
+      tools:[{type:'web_search_20250305', name:'web_search'}]
+    })
+  });
+  const data = await res.json();
+  if(data.error) throw new Error(data.error.message || 'relay error');
+  const text = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+  history.push({role:'assistant', content:text||'…'});
+  if(history.length > 20) history.splice(0, history.length-20);
+  return text || 'Boss, response decode nahi hua — dubara try karo.';
+}
+
+async function sendCmd(text){
+  text = (text||'').trim();
+  if(!text || busy) return;
+  document.getElementById('cmd').value = '';
+  addMsg('user', text);
+  if(localCmd(text)) return;
+  busy = true;
+  setState('PROCESSING');
+  glitchCore();
+  const bodyEl = addMsg('ai','');
+  bodyEl.classList.add('typing');
+  bodyEl.textContent = 'decrypting response';
+  try{
+    const reply = await askClaude(text);
+    bodyEl.classList.remove('typing');
+    bodyEl.textContent = '';
+    glitchCore();
+    speak(reply);
+    typeInto(bodyEl, reply);
+  }catch(err){
+    bodyEl.classList.remove('typing');
+    bodyEl.parentElement.classList.add('err');
+    bodyEl.textContent = '!! relay error: ' + err.message + ' — retry karo, Operator.';
+    setState('ONLINE');
+  }
+  busy = false;
+}
+
+document.getElementById('cmd').addEventListener('keydown', e=>{
+  if(e.key==='Enter') sendCmd(e.target.value);
+});
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>sendCmd(c.dataset.q));
+
+/* ================= GREETING ================= */
+function greet(){
+  setState('ONLINE');
+  const h = new Date().getHours();
+  const slot = h<12 ? 'Good morning' : h<17 ? 'Good afternoon' : 'Good evening';
+  const g = `${slot}, Operator. K.A.L.I online — root access granted, sab systems green. Bolo Boss, aaj kya hack... matlab, kya kaam karna hai?`;
+  const bodyEl = addMsg('ai','');
+  speak(g);
+  typeInto(bodyEl, g);
+  document.getElementById('cmd').focus();
+}
+</script>
+</body>
+</html>
